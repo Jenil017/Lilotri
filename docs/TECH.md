@@ -40,6 +40,7 @@ Web (`apps/web/.env.local`): `NEXT_PUBLIC_API_URL` (default `http://localhost:87
 ## External services (all free, no keys)
 - Tiles: OpenFreeMap `liberty` style. Fallback: MapTiler (key).
 - Search + reverse geocode: Photon (komoot), Gujarat-biased, 5 s timeout, search cached 1 day at the edge.
+- Reverse fallback: Nominatim (OSM). Area/city names: api.postalpincode.in (India Post PIN directory), 4 s timeout.
 
 ## Security
 CSP + nosniff + referrer + permissions headers in `next.config.ts`; Hono `secureHeaders` + origin-allowlisted CORS; token stored only as SHA-256; zod on every input, re-validated server side; abuse filter on tips/comments; DB-enforced daily limits.

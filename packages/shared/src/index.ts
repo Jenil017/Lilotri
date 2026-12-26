@@ -147,6 +147,27 @@ export const bboxSchema = z.object({
 
 export const searchSchema = z.object({ q: text(80).min(2) });
 
+// ---------- place search (Photon) ----------
+/** Photon search inside Gujarat. Called from the browser first: Photon refuses most Cloudflare Worker traffic. */
+export function photonSearchUrl(q: string) {
+  const b = GUJARAT_BOUNDS;
+  const bbox = `${b.west},${b.south},${b.east},${b.north}`;
+  return `https://photon.komoot.io/api?q=${encodeURIComponent(q)}&lang=en&limit=6&bbox=${bbox}`;
+}
+type PhotonFeature = {
+  geometry: { coordinates: [number, number] };
+  properties: { name?: string; street?: string; locality?: string; district?: string; city?: string; state?: string };
+};
+export type PlaceResult = { name: string; sub: string; lng: number; lat: number };
+export function toPlaceResults(features: PhotonFeature[], q: string): PlaceResult[] {
+  return features.map(({ geometry, properties: p }) => ({
+    name: p.name ?? p.street ?? p.city ?? q,
+    sub: [p.locality ?? p.district, p.city, p.state].filter(Boolean).join(', '),
+    lng: geometry.coordinates[0],
+    lat: geometry.coordinates[1],
+  }));
+}
+
 // ---------- shared response shapes ----------
 export type ApiError = { code: string; message: string };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };

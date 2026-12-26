@@ -1,4 +1,4 @@
-import { GUJARAT_BOUNDS } from '@lilotri/shared';
+import { photonSearchUrl, toPlaceResults } from '@lilotri/shared';
 import { AppError } from './context';
 
 const PHOTON = 'https://photon.komoot.io';
@@ -15,6 +15,7 @@ type PhotonProps = {
   city?: string;
   county?: string;
   state?: string;
+  postcode?: string;
 };
 type PhotonResponse = { features: { geometry: { coordinates: [number, number] }; properties: PhotonProps }[] };
 
@@ -41,6 +42,7 @@ type NominatimAddress = {
   neighbourhood?: string;
   quarter?: string;
   city_district?: string;
+  postcode?: string;
 };
 
 /** Fallback when Photon refuses (its public server throttles shared cloud IPs such as Workers'). */
@@ -56,9 +58,54 @@ async function nominatimReverse(lat: number, lng: number) {
   }
   const { address: a } = (await res.json()) as { address?: NominatimAddress };
   if (!a) return null;
-  const city = a.city ?? a.town ?? a.state_district ?? a.county ?? 'Gujarat';
-  const area = a.suburb ?? a.neighbourhood ?? a.quarter ?? a.city_district ?? a.village ?? city;
-  return { state: a.state ?? '', city, area };
+  return {
+    state: a.state ?? '',
+    city: a.city ?? a.town ?? a.state_district,
+    place: a.village ?? a.suburb ?? a.neighbourhood ?? a.quarter,
+    area: a.city_district,
+    postcode: a.postcode,
+  };
+}
+
+/** place: a named place node (village, suburb); area: the source's weaker locality/district guess. */
+type Place = { state: string; city?: string; place?: string; area?: string; postcode?: string };
+
+/**
+ * India Post directory: a PIN's post office is a real area name ("Mota Varachha") and its district a clean
+ * city ("Surat"). OSM lacks many Indian suburbs, so this fills the gap.
+ */
+async function pinPlace(pin: string | undefined) {
+  if (!pin || !/^\d{6}$/.test(pin)) return null;
+  // ponytail: one uncached call per planting (max 1/user/day); cache in a table if volume grows.
+  const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(4000),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const body = (await res.json().catch(() => null)) as
+    | { PostOffice: { Name: string; BranchType: string; District: string }[] | null }[]
+    | null;
+  const all = body?.[0]?.PostOffice ?? [];
+  if (!all.length) return null;
+  // Branch offices are outlying villages; head/sub offices name the PIN's areas ("Ramnagar (Surat)" → "Ramnagar").
+  const offices = all.filter((o) => o.BranchType !== 'Branch Post Office');
+  const name = (o: { Name: string } | undefined) => o?.Name.replace(/\s*\(.*\)$/, '');
+  return {
+    district: all[0]!.District,
+    // One office: the PIN *is* that area. Several: the head office is the best-known name, else only a guess.
+    sure: name(offices.length === 1 ? offices[0] : offices.find((o) => o.BranchType === 'Head Post Office')),
+    guess: name(offices[0] ?? all[0]),
+  };
+}
+
+const titleCase = (v: string) => v.replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+async function finish(raw: Place) {
+  const pin = await pinPlace(raw.postcode);
+  const city = titleCase(pin?.district ?? raw.city ?? 'Gujarat');
+  // Named place first (precise for villages), then the PIN's post office (OSM often lacks Indian suburbs).
+  const area = raw.place ?? pin?.sure ?? raw.area ?? pin?.guess ?? city;
+  return { state: raw.state, city, area };
 }
 
 /** Where a point is (nearest feature within 5 km, so fields and villages resolve too). The state decides whether planting is allowed (exact, unlike a box check). */
@@ -66,27 +113,28 @@ export async function reverseGeocode(lat: number, lng: number) {
   const res = await photon('/reverse', { lat: String(lat), lon: String(lng), limit: '1', radius: '5' }).catch(
     () => null,
   );
-  if (!res) return nominatimReverse(lat, lng);
-  const { features } = res;
-  const p = features[0]?.properties;
-  if (!p) return null;
-  const city = p.city ?? p.county ?? p.district ?? 'Gujarat';
-  // A POI's own name (a mall, a shop) is never an area; only named places (suburb, village) are.
-  const place = p.osm_key === 'place' ? p.name : undefined;
-  const area = p.locality ?? p.district ?? place ?? p.street ?? city;
-  return { state: p.state ?? '', city, area: area === city ? city : area };
+  // No Photon feature within 5 km (open countryside) is not "outside Gujarat": ask Nominatim too.
+  const raw = fromPhoton(res?.features[0]?.properties) ?? (await nominatimReverse(lat, lng));
+  return raw ? finish(raw) : null;
 }
 
-const BBOX = `${GUJARAT_BOUNDS.west},${GUJARAT_BOUNDS.south},${GUJARAT_BOUNDS.east},${GUJARAT_BOUNDS.north}`;
+function fromPhoton(p: PhotonProps | undefined): Place | null {
+  if (!p) return null;
+  // A POI's own name (a mall, a shop) is never an area; only named places (suburb, village) are.
+  const place = p.osm_key === 'place' ? p.name : undefined;
+  // county is a taluka ("Adajan Taluka"): never a city.
+  return { state: p.state ?? '', city: p.city, place, area: p.locality ?? p.district, postcode: p.postcode };
+}
 
 export async function searchPlaces(q: string) {
-  const { features } = await photon('/api', { q, bbox: BBOX, limit: '6' });
-  return features.map(({ geometry, properties: p }) => ({
-    name: p.name ?? p.street ?? p.city ?? q,
-    sub: [p.locality ?? p.district, p.city, p.state].filter(Boolean).join(', '),
-    lng: geometry.coordinates[0],
-    lat: geometry.coordinates[1],
-  }));
+  const res = await fetch(photonSearchUrl(q), { headers: HEADERS, signal: AbortSignal.timeout(5000) }).catch(
+    () => null,
+  );
+  if (!res?.ok) {
+    console.error('photon failed /api', res?.status ?? 'network');
+    throw busy();
+  }
+  return toPlaceResults(((await res.json()) as { features: Parameters<typeof toPlaceResults>[0] }).features, q);
 }
 
 // ~150 m cells at Gujarat's latitude (21-24°N).

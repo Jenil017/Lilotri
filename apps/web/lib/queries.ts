@@ -2,8 +2,11 @@ import {
   type CreateTreeInput,
   type CreateUserInput,
   GUJARAT_BOUNDS,
+  type PlaceResult,
+  photonSearchUrl,
   type Reaction,
   type TreePoint,
+  toPlaceResults,
 } from '@lilotri/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from './api';
@@ -73,7 +76,12 @@ export const useAreaBoard = (city: string | null) =>
 export const useUserBoard = () =>
   useQuery({ queryKey: qk.board('users'), queryFn: () => unwrap(api.leaderboard.users.$get()) });
 
-export const searchPlaces = (q: string) => unwrap(api.search.$get({ query: { q } }));
+/** Browser → Photon directly (Photon refuses most Cloudflare Worker traffic); our API only as a fallback. */
+export async function searchPlaces(q: string): Promise<PlaceResult[]> {
+  const res = await fetch(photonSearchUrl(q), { signal: AbortSignal.timeout(5000) }).catch(() => null);
+  if (res?.ok) return toPlaceResults((await res.json()).features, q);
+  return unwrap(api.search.$get({ query: { q } }));
+}
 
 // ---------- writes ----------
 function useRefreshAfterAction() {
