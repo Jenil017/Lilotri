@@ -1,0 +1,33 @@
+{
+  "name": "@lilotri/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/dev.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "esbuild src/worker.ts --bundle --format=esm --platform=neutral --main-fields=browser,module,main --conditions=workerd,worker,browser --external:node:* --outfile=dist/worker.js --log-level=warning",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "0.9.2",
+    "@libsql/client": "0.18.0",
+    "@lilotri/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@hono/node-server": "2.2.0",
+    "@types/node": "24.19.5",
+    "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16",
+    "wrangler": "4.177.0"
+  }
+}

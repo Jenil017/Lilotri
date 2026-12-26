@@ -1,0 +1,89 @@
+@import "tailwindcss";
+/* Layered below Tailwind utilities, so `absolute inset-0` on the map container beats `.maplibregl-map { position: relative }`. */
+@import "maplibre-gl/dist/maplibre-gl.css" layer(base);
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-brand: var(--font-baloo), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ground: #f4f6ef;
+  --color-surface: #ffffff;
+  --color-ink: #17251c;
+  --color-muted: #4e5c52;
+  --color-line: #dde3d3;
+  --color-field: #c3cdb8;
+
+  --color-leaf: #1e6b3f;
+  --color-leaf-dark: #14492b;
+  --color-leaf-soft: #e3efe4;
+
+  --color-marigold: #e9a21b;
+  --color-marigold-ink: #835405;
+  --color-marigold-soft: #fff4d9;
+
+  --color-water: #1f6fc5;
+  --color-water-ink: #1a5799;
+  --color-water-soft: #dcebf7;
+
+  --color-danger: #b42318;
+
+  --shadow-float: 0 6px 22px rgb(23 37 28 / 0.16);
+  --shadow-sheet: 0 -8px 28px rgb(23 37 28 / 0.18);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes pin-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* z-index scale: map < chrome < sheet < toast */
+:root {
+  --z-chrome: 10;
+  --z-sheet: 20;
+  --z-toast: 30;
+}
+
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+}
+
+/* MapLibre attribution sits above the phone dock */
+.maplibregl-ctrl-bottom-right {
+  bottom: 84px;
+}
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must override every component animation */
+    animation-duration: 1ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same */
+    transition-duration: 1ms !important;
+  }
+}

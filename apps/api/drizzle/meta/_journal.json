@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798290990791,
+      "tag": "0000_pink_serpent_society",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798292428110,
+      "tag": "0001_robust_living_mummy",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798292435180,
+      "tag": "0002_aromatic_starhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798293237247,
+      "tag": "0003_tough_tag",
+      "breakpoints": true
+    }
+  ]
+}

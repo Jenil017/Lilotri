@@ -1,0 +1,11 @@
+node_modules
+.next
+.wrangler
+*.db
+*.db-*
+.env
+.env.local
+.dev.vars
+out
+dist
+apps/web/public/maplibre-gl-worker.mjs

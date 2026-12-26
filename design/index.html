@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lilotri — plant one tree a day on the map of Gujarat</title>
+<meta name="theme-color" content="#1E6B3F">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --surface:#FFFFFF; --ground:#F4F6EF; --ink:#17251C; --muted:#56645A; --line:#DDE3D3; --field:#CBD4C1;
+  --leaf:#1E6B3F; --leaf-dark:#14492B; --leaf-soft:#E3EFE4;
+  --marigold:#E9A21B; --marigold-ink:#8A5A06; --marigold-soft:#FFF6E0;
+  --water:#1F6FC5; --water-ink:#1F5FA8; --water-soft:#DCEBF7;
+  --shadow:0 6px 22px rgba(23,37,28,.16);
+  --display:'Baloo Bhai 2',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;background:#E6ECD6}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--marigold);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+#map{position:fixed;inset:0}
+.maplibregl-ctrl-bottom-right{bottom:84px}
+
+/* top: search + chips */
+.top{position:fixed;z-index:10;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.searchbar{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 10px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow)}
+.searchbar input{flex:1;min-width:0;height:44px;border:0;background:transparent;font-size:16px;outline:0}
+.iconbtn{position:relative;width:44px;height:44px;border:0;border-radius:12px;background:var(--ground);display:grid;place-items:center;flex:none}
+.dot{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--marigold);border:2px solid var(--ground)}
+.results{list-style:none;margin:0;padding:6px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow)}
+.results button{width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:10px;background:none;text-align:left;display:flex;flex-direction:column}
+.results button:hover,.results button:focus-visible{background:var(--ground)}
+.results small{color:var(--muted);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--surface);box-shadow:0 2px 8px rgba(23,37,28,.12);font-size:12px;color:#3E4C43}
+.chip b{color:var(--ink)}
+.chip .goal{color:var(--marigold-ink)}
+.chip.dark{background:var(--ink);color:#fff;max-width:100%}
+.chip.dark span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live{width:7px;height:7px;flex:none;border-radius:50%;background:#7BD88F}
+
+/* right-side map buttons */
+.fabs{position:fixed;z-index:10;right:12px;bottom:128px;display:flex;flex-direction:column;gap:8px}
+.fab{width:46px;height:46px;border:0;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;font-size:22px}
+.zoom{display:none}
+
+/* bottom dock */
+.dock{position:fixed;z-index:10;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;padding:6px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow)}
+.dock button{width:64px;height:52px;border:0;border-radius:14px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted)}
+.dock button[aria-expanded="true"]{color:var(--leaf);background:var(--leaf-soft)}
+.dock .plant{width:auto;padding:0 16px;flex-direction:row;gap:8px;background:var(--leaf);color:#fff;font-size:15px;font-weight:700}
+.dock .plant[aria-expanded="true"]{background:var(--leaf-dark);color:#fff}
+.pill{background:rgba(255,255,255,.2);border-radius:999px;padding:2px 8px;font-size:12px}
+
+/* sheet: bottom on phone, left panel on desktop */
+.sheet{position:fixed;z-index:20;left:0;right:0;bottom:0;max-height:66dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(23,37,28,.18);padding:8px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;visibility:hidden}
+.sheet.open{transform:none;visibility:visible}
+.sheet.compact{max-height:44dvh}
+.handle{display:block;width:40px;height:4px;border-radius:2px;background:var(--field);margin:0 auto 8px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sheet-head h2{margin:0;font:700 22px/1.1 var(--display)}
+.close{width:40px;height:40px;border:0;border-radius:12px;background:var(--ground);font-size:20px;flex:none}
+.panel{display:flex;flex-direction:column;gap:14px}
+.btn{height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--field);background:var(--surface);font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn-primary{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.btn-water{flex:1;background:var(--water);border-color:var(--water);color:#fff}
+.btn:disabled{background:#8A979C;border-color:#8A979C;color:#fff;cursor:not-allowed}
+.muted{color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* tree panel */
+.tree-top{display:flex;gap:12px;align-items:center}
+.tree-pic{width:64px;height:64px;flex:none;border-radius:16px;background:#EEF3E6;display:grid;place-items:center}
+.tree-pic img{width:44px;height:50px}
+.tree-top h3{margin:0;font:700 22px/1.1 var(--display)}
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.stages span{height:6px;border-radius:3px;background:var(--line)}
+.stages span.on{background:var(--leaf)}
+.stage-labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:12px;color:var(--muted)}
+.stage-labels .on{color:var(--leaf);font-weight:700}
+.badge{padding:2px 8px;border-radius:999px;background:var(--leaf-soft);color:var(--leaf-dark);font-size:11px;font-weight:700}
+.tip{padding:12px 14px;border-radius:14px;background:var(--marigold-soft)}
+.tip b{font-size:12px;color:var(--marigold-ink)}
+.tip p{margin:4px 0 0;line-height:1.45}
+.comments{border-top:1px solid #E4E9DC;padding-top:14px;display:flex;flex-direction:column;gap:12px}
+.comments h4{margin:0;font-size:14px}
+.comment{display:flex;gap:10px;font-size:13px;line-height:1.4}
+.ini{width:28px;height:28px;flex:none;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--leaf-soft);color:var(--leaf-dark)}
+.compose{display:flex;gap:8px}
+.compose input{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--field);padding:0 12px;font-size:16px}
+.compose button{height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--ink);color:#fff;font-weight:600}
+.link{border:0;background:none;padding:0;color:var(--muted);font-size:12px;text-decoration:underline}
+
+/* leaderboard / lists */
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:#F0F3EA}
+.tabs button{height:38px;border:0;border-radius:9px;background:transparent;color:#3E4C43;font-size:13px;font-weight:600}
+.tabs button[aria-pressed="true"]{background:var(--leaf);color:#fff}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.list li{display:flex;align-items:center;gap:10px}
+.rank{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;background:#F0F3EA;color:var(--muted)}
+.list li:nth-child(1) .rank{background:var(--marigold);color:var(--ink)}
+.list li:nth-child(2) .rank{background:#DCE1E6;color:var(--ink)}
+.list li:nth-child(3) .rank{background:#EBCBA9;color:var(--ink)}
+.grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.bar{display:block;height:5px;border-radius:3px;background:#EEF1E8;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:#3C8A52}
+.day{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.day div{padding:12px 4px;border-radius:12px;font-size:12px;color:#3E4C43}
+.day b{display:block;font-size:22px}
+
+/* plant flow */
+.species{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.species button{height:76px;border:2px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600}
+.species button[aria-pressed="true"]{border-color:var(--leaf);background:var(--leaf-soft)}
+.species img{width:30px;height:34px}
+.note{width:100%;height:46px;border-radius:12px;border:1px solid var(--field);padding:0 12px;font-size:16px}
+.crosshair{position:fixed;z-index:5;left:50%;top:30%;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.toast{position:fixed;z-index:30;left:50%;top:130px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
+
+@media (min-width:900px){
+  .top{left:16px;right:auto;width:420px;top:16px}
+  .sheet{left:16px;top:16px;bottom:16px;right:auto;width:400px;max-height:none;border-radius:20px;padding:16px 20px 20px;transform:translateX(-110%)}
+  .sheet.compact{max-height:none;bottom:auto}
+  .sheet.open~.top{display:none}
+  .handle{display:none}
+  .fabs{right:16px;bottom:48px}
+  .zoom{display:grid}
+  .dock{bottom:20px}
+  .crosshair{top:50%;left:calc(50% + 208px)}
+  .maplibregl-ctrl-bottom-right{bottom:0}
+}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+
+<div id="map" role="region" aria-label="Map of Gujarat with planted trees"></div>
+
+<aside class="sheet" id="sheet" aria-labelledby="sheet-title">
+  <span class="handle" aria-hidden="true"></span>
+  <div class="sheet-head"><h2 id="sheet-title">Tree</h2><button class="close" id="close" aria-label="Close panel">×</button></div>
+
+  <section class="panel" data-panel="tree" hidden>
+    <div class="tree-top">
+      <span class="tree-pic"><img id="t-img" alt=""></span>
+      <div>
+        <h3 id="t-name">Gulmohar</h3>
+        <span class="muted" id="t-age">Young · 11 days old</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="stages" id="t-stages" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="stage-labels" id="t-labels"><span>Seed</span><span>Sapling</span><span>Young</span><span>Full</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
+      <span id="t-place">Adajan, Surat</span>
+      <span style="display:flex;align-items:center;gap:8px">Planted by <b id="t-owner"></b><span class="badge" id="t-creator">Creator</span></span>
+    </div>
+    <div class="tip" id="t-tip"><b>Local tip</b><p id="t-note"></p></div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-water" id="water"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/></svg><span id="water-label">Water · +3 pts</span></button>
+        <button class="btn" id="share" aria-label="Share this tree" style="width:46px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+      </div>
+      <div class="row small"><span><span id="t-waters">8</span> waters · <span class="left">3</span> of 3 left today</span><button class="link">Report</button></div>
+    </div>
+    <div class="comments">
+      <h4>Comments</h4>
+      <div id="t-comments" style="display:flex;flex-direction:column;gap:12px"></div>
+      <form class="compose" id="compose"><label for="c" class="sr">Add a comment</label><input id="c" placeholder="Add a comment" maxlength="280" autocomplete="off"><button>Post</button></form>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="board" hidden>
+    <div class="tabs" role="group" aria-label="Leaderboard type">
+      <button aria-pressed="true" data-tab="cities">Cities</button>
+      <button aria-pressed="false" data-tab="areas">Areas</button>
+      <button aria-pressed="false" data-tab="planters">Planters</button>
+    </div>
+    <ol class="list" id="board-list"></ol>
+    <p class="small" id="board-foot" style="margin:0"></p>
+  </section>
+
+  <section class="panel" data-panel="activity" hidden>
+    <ul class="list" id="activity-list"></ul>
+  </section>
+
+  <section class="panel" data-panel="me" hidden>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ini" style="width:52px;height:52px;border-radius:16px;font-size:20px;background:#FCEBC4;color:var(--marigold-ink)">J</span>
+      <div><b style="font-size:17px">Jainil Moradia</b> <span class="badge">Creator</span><br><span class="muted">120 pts · joined Dec 2026</span></div>
+    </div>
+    <div class="day">
+      <div style="background:var(--leaf-soft)"><b style="color:var(--leaf-dark)" id="plants-left">1</b>plant left</div>
+      <div style="background:var(--water-soft)"><b style="color:var(--water-ink)" class="left">3</b>waters left</div>
+      <div style="background:#FFF1D2"><b style="color:var(--marigold-ink)">4</b>day streak</div>
+    </div>
+    <button class="btn">Edit name and avatar</button>
+  </section>
+
+  <section class="panel" data-panel="plant" hidden>
+    <p style="margin:0" class="muted">Move the map to put the pin on a public place. Not your home.</p>
+    <div class="species" id="species" role="group" aria-label="Choose a tree"></div>
+    <label for="note" class="sr">Local tip (optional)</label>
+    <input class="note" id="note" maxlength="140" placeholder="Leave a local tip (optional)">
+    <button class="btn btn-primary" id="plant-here">Plant here</button>
+  </section>
+</aside>
+
+<div class="top">
+  <div class="searchbar" role="search">
+    <svg width="28" height="32" viewBox="0 0 48 56" role="img" aria-label="Lilotri"><path d="M24 54C24 54 5 36 5 22a19 19 0 0 1 38 0c0 14-19 32-19 32z" fill="#1E6B3F"/><path d="M24 36V21" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M24 27c-6 0-10-4-10-10 6 0 10 4 10 10z" fill="#fff"/><path d="M24 22c0-7 4-11 11-11 0 7-4 11-11 11z" fill="#E9A21B"/></svg>
+    <label for="q" class="sr">Search a place in Gujarat</label>
+    <input id="q" type="search" placeholder="Search a place in Gujarat" autocomplete="off" aria-controls="results">
+    <button class="iconbtn" aria-label="Notifications, 2 new"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="dot"></span></button>
+  </div>
+  <ul class="results" id="results" hidden></ul>
+  <div class="chips">
+    <span class="chip"><b id="total">1,262</b> trees · <b class="goal">238 to next goal</b></span>
+    <span class="chip dark" aria-live="polite"><span class="live" aria-hidden="true"></span><span id="tick">Riya watered a Neem in Pal · 2m</span></span>
+  </div>
+</div>
+
+<div class="fabs">
+  <button class="fab zoom" id="zin" aria-label="Zoom in">+</button>
+  <button class="fab zoom" id="zout" aria-label="Zoom out">−</button>
+  <button class="fab" id="find" aria-label="Find my tree"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E6B3F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-9M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-7 7-7 0 4-3 7-7 7z"/></svg></button>
+  <button class="fab" id="locate" aria-label="Show my location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg></button>
+</div>
+
+<nav class="dock" aria-label="Main">
+  <button data-open="board" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Leaders</button>
+  <button data-open="activity" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</button>
+  <button class="plant" data-open="plant" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-9M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c0-4 3-7 7-7 0 4-3 7-7 7z"/></svg>Plant<span class="pill" id="plant-pill">1 left</span></button>
+  <button data-open="me" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Me</button>
+</nav>
+
+<svg class="crosshair" id="crosshair" hidden width="40" height="48" viewBox="0 0 48 56" aria-hidden="true"><path d="M24 54C24 54 5 36 5 22a19 19 0 0 1 38 0c0 14-19 32-19 32z" fill="#1E6B3F" stroke="#fff" stroke-width="2"/><path d="M24 36V21" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M24 27c-6 0-10-4-10-10 6 0 10 4 10 10z" fill="#fff"/><path d="M24 22c0-7 4-11 11-11 0 7-4 11-11 11z" fill="#E9A21B"/></svg>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script>
+// ---------- species art (placeholder sprites until the Blender renders) ----------
+const SPECIES = {
+  neem:     { name: 'Neem',     color: '#4E9B4C', shape: 'round' },
+  mango:    { name: 'Mango',    color: '#2F6E3B', shape: 'round' },
+  banyan:   { name: 'Banyan',   color: '#5B8E3E', shape: 'wide'  },
+  gulmohar: { name: 'Gulmohar', color: '#E0582E', shape: 'round' },
+  ashoka:   { name: 'Ashoka',   color: '#2E7D4F', shape: 'tall'  }
+};
+const CANOPY = {
+  round: c => `<circle cx="28" cy="22" r="15" fill="${c}"/><circle cx="18" cy="30" r="10" fill="${c}"/><circle cx="38" cy="30" r="10" fill="${c}"/><circle cx="23" cy="17" r="5" fill="#fff" opacity=".22"/>`,
+  wide:  c => `<ellipse cx="28" cy="27" rx="25" ry="14" fill="${c}"/><ellipse cx="21" cy="22" rx="8" ry="4" fill="#fff" opacity=".2"/>`,
+  tall:  c => `<ellipse cx="28" cy="24" rx="11" ry="22" fill="${c}"/><ellipse cx="25" cy="16" rx="3" ry="8" fill="#fff" opacity=".2"/>`
+};
+const treeSvg = s => `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="64" viewBox="0 0 56 64"><ellipse cx="28" cy="60" rx="16" ry="4" fill="#24301F" opacity=".2"/><rect x="25" y="34" width="6" height="26" rx="2" fill="#7A5230"/>${CANOPY[s.shape](s.color)}</svg>`;
+const treeUrl = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(treeSvg(SPECIES[id]));
+
+// ---------- mock data (real build: GET /trees?bbox=) ----------
+const SPOTS = [
+  [72.7955,21.1975,'gulmohar','Adajan, Surat','Jainil Moradia',true,'Best evening breeze on the riverfront walk. Come water it!',8,11],
+  [72.7807,21.2060,'neem','VIP Circle, Surat','riya.s',false,'Street food stalls open up here after 7 pm.',5,6],
+  [72.8834,21.2357,'mango','Sudama Chowk, Mota Varachha','surti_dhruv',false,'Garden gets lively after sunset.',3,4],
+  [72.7706,21.1418,'ashoka','Vesu, Surat','kite_runner',false,'',6,9],
+  [72.5772,23.0300,'banyan','Riverfront, Ahmedabad','aman_k',false,'Sabarmati riverfront at sunrise is unreal.',10,14],
+  [72.5100,23.0120,'neem','Prahlad Nagar, Ahmedabad','chai_lover',false,'Garden here is quiet on weekday mornings.',4,5],
+  [72.6500,23.2200,'ashoka','Sector 21, Gandhinagar','neha.p',false,'Wide footpaths, nice for a walk.',3,8],
+  [73.1900,22.3110,'banyan','Sayaji Baug, Vadodara','vivek_b',false,'Toy train ride inside the garden.',7,12],
+  [70.8000,22.3000,'neem','Race Course, Rajkot','karan_r',false,'Evening walk crowd is friendly.',5,7],
+  [70.0670,22.4660,'mango','Lakhota Lake, Jamnagar','meera_j',false,'',1,2],
+  [72.1500,21.7640,'gulmohar','Victoria Park, Bhavnagar','dev_bhav',false,'Forest trail inside the city.',2,6],
+  [69.6690,23.2500,'neem','Hamirsar Lake, Bhuj','kutchi_k',false,'',1,1],
+  [70.4600,21.5220,'banyan','Girnar road, Junagadh','aman_k',false,'Start the climb before 5 am.',4,10],
+  [72.9000,20.6000,'mango','Tithal, Valsad','sea_breeze',false,'Black sand beach, go at sunset.',2,4],
+  [72.9500,22.5560,'ashoka','Vidyanagar, Anand','student_ak',false,'',1,3]
+];
+const OWNERS = ['riya.s','kite_runner','surti_dhruv','chai_lover','aman_k','neha.p','vivek_b','karan_r'];
+const KEYS = Object.keys(SPECIES);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const CLOUDS = [[72.83,21.19,'Surat',26,.06],[72.57,23.03,'Ahmedabad',32,.07],[73.18,22.31,'Vadodara',10,.04],[70.80,22.29,'Rajkot',12,.04]];
+let nextId = 1;
+const features = SPOTS.map(([lng,lat,sp,place,owner,creator,note,waters,days]) =>
+  ({ type:'Feature', geometry:{ type:'Point', coordinates:[lng,lat] }, properties:{ id:nextId++, sp, place, owner, creator, note, waters, days } }));
+CLOUDS.forEach(([lng,lat,city,n,r]) => { for (let i = 0; i < n; i++) features.push({ type:'Feature',
+  geometry:{ type:'Point', coordinates:[lng + (rnd()-.5)*r*2, lat + (rnd()-.5)*r*2] },
+  properties:{ id:nextId++, sp:KEYS[Math.floor(rnd()*5)], place:city, owner:OWNERS[Math.floor(rnd()*OWNERS.length)], creator:false, note:'', waters:Math.floor(rnd()*9), days:1+Math.floor(rnd()*14) } }); });
+const trees = { type:'FeatureCollection', features };
+
+// ---------- map ----------
+const GUJARAT = [[67.6,19.6],[75.2,25.2]];
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: [71.6, 22.6], zoom: 5.9, minZoom: 5.3, maxZoom: 18,
+  maxBounds: GUJARAT, attributionControl: { compact: true }
+});
+const isDesk = () => matchMedia('(min-width: 900px)').matches;
+
+map.on('load', async () => {
+  await Promise.all(KEYS.map(id => new Promise(res => {
+    const img = new Image(56, 64);
+    img.onload = () => { map.addImage('tree-' + id, img, { pixelRatio: 2 }); res(); };
+    img.src = treeUrl(id);
+  })));
+  map.addSource('trees', { type:'geojson', data:trees, cluster:true, clusterRadius:46, clusterMaxZoom:13 });
+  map.addSource('sel', { type:'geojson', data:{ type:'FeatureCollection', features:[] } });
+  map.addLayer({ id:'sel', type:'circle', source:'sel', paint:{ 'circle-radius':22, 'circle-color':'rgba(233,162,27,.22)', 'circle-stroke-color':'#E9A21B', 'circle-stroke-width':2.5 } });
+  map.addLayer({ id:'clusters', type:'circle', source:'trees', filter:['has','point_count'],
+    paint:{ 'circle-color':'#1E6B3F', 'circle-stroke-color':'#fff', 'circle-stroke-width':3,
+      'circle-radius':['step',['get','point_count'],16,10,20,30,25] } });
+  map.addLayer({ id:'count', type:'symbol', source:'trees', filter:['has','point_count'],
+    layout:{ 'text-field':['get','point_count_abbreviated'], 'text-font':['Noto Sans Bold'], 'text-size':13 },
+    paint:{ 'text-color':'#fff' } });
+  map.addLayer({ id:'trees', type:'symbol', source:'trees', filter:['!',['has','point_count']],
+    layout:{ 'icon-image':['concat','tree-',['get','sp']], 'icon-anchor':'bottom', 'icon-allow-overlap':true,
+      'icon-size':['interpolate',['linear'],['zoom'],8,.8,14,1.3] } });
+
+  map.on('click','clusters', async e => {
+    const f = e.features[0];
+    const zoom = await map.getSource('trees').getClusterExpansionZoom(f.properties.cluster_id);
+    map.easeTo({ center:f.geometry.coordinates, zoom });
+  });
+  map.on('click','trees', e => openTree(e.features[0]));
+  ['clusters','trees'].forEach(l => {
+    map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
+  });
+});
+
+// ---------- sheet ----------
+const sheet = document.getElementById('sheet');
+const TITLES = { tree:'Tree', board:'Leaderboard', activity:'Live activity', me:'You', plant:"Plant today's tree" };
+let current = null;
+function openPanel(name) {
+  current = name;
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== name);
+  document.getElementById('sheet-title').textContent = TITLES[name];
+  document.querySelectorAll('.dock button').forEach(b => b.setAttribute('aria-expanded', b.dataset.open === name));
+  sheet.classList.toggle('compact', name === 'plant');
+  sheet.classList.add('open');
+  document.getElementById('crosshair').hidden = name !== 'plant';
+  sheet.scrollTop = 0;
+}
+function closePanel() {
+  current = null;
+  sheet.classList.remove('open');
+  document.querySelectorAll('.dock button').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  document.getElementById('crosshair').hidden = true;
+  map.getSource('sel')?.setData({ type:'FeatureCollection', features:[] });
+}
+document.getElementById('close').onclick = closePanel;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && current) closePanel(); });
+document.querySelectorAll('.dock button').forEach(b => b.onclick = () => current === b.dataset.open ? closePanel() : openPanel(b.dataset.open));
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 2800);
+}
+
+// ---------- tree panel ----------
+const STAGES = ['Seed','Sapling','Young','Full'];
+const stageOf = p => { const g = p.days + p.waters; return g >= 15 ? 3 : g >= 8 ? 2 : g >= 3 ? 1 : 0; };
+let selected = null, left = 3, plantsLeft = 1;
+const wateredToday = new Set();
+const comments = { 1: [['riya.s','1 h','Tried the street food near VIP Circle after this. Worth it!'], ['surti_dhruv','3 h','Will water it tomorrow on my morning run.']] };
+
+function openTree(f) {
+  selected = f.properties;
+  const p = selected, st = stageOf(p);
+  document.getElementById('t-img').src = treeUrl(p.sp);
+  document.getElementById('t-name').textContent = SPECIES[p.sp].name;
+  document.getElementById('t-age').textContent = `${STAGES[st]} · ${p.days} day${p.days > 1 ? 's' : ''} old`;
+  document.querySelectorAll('#t-stages span').forEach((s, i) => s.classList.toggle('on', i <= st));
+  document.querySelectorAll('#t-labels span').forEach((s, i) => s.classList.toggle('on', i === st));
+  document.getElementById('t-place').textContent = p.place;
+  document.getElementById('t-owner').textContent = p.owner;
+  document.getElementById('t-creator').hidden = !p.creator;
+  document.getElementById('t-tip').hidden = !p.note;
+  document.getElementById('t-note').textContent = p.note;
+  renderWater(); renderComments();
+  map.getSource('sel').setData({ type:'FeatureCollection', features:[{ type:'Feature', geometry:f.geometry, properties:{} }] });
+  map.easeTo({ center:f.geometry.coordinates, zoom:Math.max(map.getZoom(), 13), offset: isDesk() ? [200, 0] : [0, -innerHeight * .25] });
+  openPanel('tree');
+}
+function renderWater() {
+  const done = wateredToday.has(selected.id);
+  const btn = document.getElementById('water');
+  btn.disabled = !left || done;
+  document.getElementById('water-label').textContent = done ? 'Watered today' : left ? 'Water · +3 pts' : 'No waters left today';
+  document.getElementById('t-waters').textContent = selected.waters;
+  document.querySelectorAll('.left').forEach(el => el.textContent = left);
+}
+document.getElementById('water').onclick = () => {
+  if (!left || wateredToday.has(selected.id)) return;
+  left--; selected.waters++; wateredToday.add(selected.id);
+  renderWater(); toast(`You watered ${selected.owner}'s ${SPECIES[selected.sp].name}. +3 pts`);
+};
+function renderComments() {
+  const box = document.getElementById('t-comments');
+  const list = comments[selected.id] || [];
+  box.replaceChildren(...(list.length ? list.map(([who, when, text]) => {
+    const d = document.createElement('div'); d.className = 'comment';
+    d.innerHTML = '<span class="ini"></span><span><b></b> <span class="small"></span><br><span></span></span>';
+    d.querySelector('.ini').textContent = who[0].toUpperCase();
+    d.querySelector('b').textContent = who;
+    d.querySelector('.small').textContent = '· ' + when;
+    d.querySelector('span > span:last-child').textContent = text;
+    return d;
+  }) : [Object.assign(document.createElement('p'), { className:'small', style:'margin:0', textContent:'No comments yet. Say something nice.' })]));
+}
+document.getElementById('compose').onsubmit = e => {
+  e.preventDefault();
+  const input = document.getElementById('c'), text = input.value.trim();
+  if (!text) return;
+  (comments[selected.id] ||= []).push(['Jainil Moradia', 'now', text]);
+  input.value = ''; renderComments();
+};
+document.getElementById('share').onclick = async () => {
+  const text = `I found a ${SPECIES[selected.sp].name} in ${selected.place} on Lilotri`;
+  if (navigator.share) { try { await navigator.share({ title:'Lilotri', text, url:location.href }); } catch {} }
+  else { await navigator.clipboard?.writeText(`${text} ${location.href}`); toast('Link copied'); }
+};
+
+// ---------- leaderboard ----------
+const BOARDS = {
+  cities:   { foot:'Surat leads Ahmedabad by 23 trees.', rows:[['Surat','412 trees',100],['Ahmedabad','389 trees',94],['Vadodara','214 trees',52],['Rajkot','148 trees',36],['Gandhinagar','92 trees',22],['Bhavnagar','54 trees',13]] },
+  areas:    { foot:'Areas inside Surat this week.', rows:[['Adajan','64 trees',100],['Vesu','51 trees',80],['Mota Varachha','47 trees',73],['Pal','33 trees',52],['Katargam','21 trees',33],['Athwa','18 trees',28]] },
+  planters: { foot:'Top planters across Gujarat.', rows:[['kite_runner','186 pts',100],['riya.s','172 pts',92],['surti_dhruv','141 pts',76],['chai_lover','128 pts',69],['Jainil Moradia','120 pts',65],['aman_k','97 pts',52]] }
+};
+function showBoard(tab) {
+  document.getElementById('board-list').replaceChildren(...BOARDS[tab].rows.map(([name, val, pct], i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="rank"></span><span class="grow"><span class="row" style="font-size:14px"><b style="font-weight:600"></b><span class="muted"></span></span><span class="bar"><i></i></span></span>';
+    li.querySelector('.rank').textContent = i + 1;
+    li.querySelector('b').textContent = name;
+    li.querySelector('.row .muted').textContent = val;
+    li.querySelector('i').style.width = pct + '%';
+    return li;
+  }));
+  document.getElementById('board-foot').textContent = BOARDS[tab].foot;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showBoard(b.dataset.tab));
+showBoard('cities');
+
+// ---------- activity ----------
+const ACTIVITY = [
+  ['Riya','watered a Neem in Pal, Surat','2 min'],
+  ['aman_k','planted a Banyan in Sarkhej, Ahmedabad','12 min'],
+  ['Lilotri Bot','Surat 29°C and sunny. Good day to water.','07:00'],
+  ['neha.p','commented on a tree in Gandhinagar','25 min'],
+  ['kite_runner','reached a 7-day streak','40 min'],
+  ['vivek_b','planted an Ashoka in Alkapuri, Vadodara','1 h']
+];
+document.getElementById('activity-list').replaceChildren(...ACTIVITY.map(([who, what, when]) => {
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="ini"></span><span class="grow" style="gap:0"><span><b></b> <span></span></span><span class="small"></span></span>';
+  li.querySelector('.ini').textContent = who[0].toUpperCase();
+  li.querySelector('b').textContent = who;
+  li.querySelector('b + span').textContent = what;
+  li.querySelector('.small').textContent = when + ' ago';
+  return li;
+}));
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let t = 0;
+  setInterval(() => { t = (t + 1) % ACTIVITY.length; const [w, a, n] = ACTIVITY[t]; document.getElementById('tick').textContent = `${w} ${a} · ${n}`; }, 4500);
+}
+
+// ---------- plant flow ----------
+let pick = 'neem';
+const speciesBox = document.getElementById('species');
+speciesBox.replaceChildren(...KEYS.map(id => {
+  const b = document.createElement('button');
+  b.dataset.sp = id; b.setAttribute('aria-pressed', id === pick);
+  b.innerHTML = `<img alt="" src="${treeUrl(id)}"><span></span>`;
+  b.querySelector('span').textContent = SPECIES[id].name;
+  b.onclick = () => { pick = id; speciesBox.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.sp === id)); };
+  return b;
+}));
+document.getElementById('plant-here').onclick = () => {
+  if (!plantsLeft) return toast('One tree a day. Come back tomorrow!');
+  const ch = document.getElementById('crosshair').getBoundingClientRect();
+  const at = map.unproject([ch.left + ch.width / 2, ch.bottom]);
+  const f = { type:'Feature', geometry:{ type:'Point', coordinates:[at.lng, at.lat] },
+    properties:{ id:nextId++, sp:pick, place:'Your spot', owner:'Jainil Moradia', creator:true, note:document.getElementById('note').value.trim(), waters:0, days:0 } };
+  trees.features.push(f); map.getSource('trees').setData(trees);
+  plantsLeft = 0;
+  document.getElementById('plants-left').textContent = 0;
+  document.getElementById('plant-pill').textContent = 'done';
+  document.getElementById('total').textContent = (1263).toLocaleString('en-IN');
+  closePanel(); toast(`Your ${SPECIES[pick].name} is in the ground!`);
+};
+
+// ---------- search (Photon; real build proxies + caches it in the Worker) ----------
+const q = document.getElementById('q'), results = document.getElementById('results');
+let ctl;
+q.addEventListener('input', () => {
+  clearTimeout(q.timer);
+  const text = q.value.trim();
+  if (text.length < 3) { results.hidden = true; return; }
+  q.timer = setTimeout(async () => {
+    ctl?.abort(); ctl = new AbortController();
+    try {
+      const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&bbox=68,20,74.6,24.8&limit=5&lang=en`, { signal:ctl.signal });
+      const { features: found } = await r.json();
+      results.replaceChildren(...found.map(f => {
+        const p = f.properties, li = document.createElement('li'), b = document.createElement('button');
+        b.innerHTML = '<span></span><small></small>';
+        b.firstChild.textContent = p.name || p.street || p.city;
+        b.lastChild.textContent = [p.district || p.locality, p.city, p.state].filter(Boolean).join(', ');
+        b.onclick = () => { map.flyTo({ center:f.geometry.coordinates, zoom:15 }); results.hidden = true; q.value = b.firstChild.textContent; };
+        li.append(b); return li;
+      }));
+      results.hidden = !found.length;
+    } catch (err) { if (err.name !== 'AbortError') toast('Search is unavailable right now'); }
+  }, 300);
+});
+
+// ---------- map buttons ----------
+document.getElementById('zin').onclick = () => map.zoomIn();
+document.getElementById('zout').onclick = () => map.zoomOut();
+document.getElementById('find').onclick = () => openTree(trees.features[0]);
+document.getElementById('locate').onclick = () => {
+  if (!navigator.geolocation) return toast('Location not available');
+  navigator.geolocation.getCurrentPosition(
+    pos => map.flyTo({ center:[pos.coords.longitude, pos.coords.latitude], zoom:14 }),
+    () => toast('Location permission denied. Search instead.'),
+    { enableHighAccuracy:true, timeout:8000 });
+};
+</script>
+</body>
+</html>
