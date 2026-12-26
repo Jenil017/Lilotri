@@ -1,5 +1,6 @@
 'use client';
 
+import { goalDaysLeft } from '@lilotri/shared';
 import { AnimatePresence, animate, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { eventText, formatNumber, timeAgo } from '@/lib/format';
@@ -44,6 +45,7 @@ export function StatsCard() {
     );
   }
   const progress = Math.min(100, (data.trees / data.nextGoal) * 100);
+  const daysLeft = goalDaysLeft();
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">Trees planted across Gujarat</p>
@@ -62,6 +64,12 @@ export function StatsCard() {
         <p className="text-sm">
           <b className="text-marigold-ink">{formatNumber(data.nextGoal - data.trees)} to go</b>
           <span className="text-muted"> to the next goal of {formatNumber(data.nextGoal)}</span>
+          {daysLeft > 0 && (
+            <span className="whitespace-nowrap text-muted">
+              {' · '}
+              <b className="text-ink tabular-nums">{daysLeft}</b> {daysLeft === 1 ? 'day' : 'days'} left
+            </span>
+          )}
         </p>
       </div>
       <p className="text-sm text-muted">
@@ -103,6 +111,7 @@ export function StatsChip() {
         </span>
         <b className="text-marigold-ink">{formatNumber(toGo)} to next goal</b>
       </span>
+      {goalDaysLeft() > 0 && <span>{goalDaysLeft()} days left</span>}
     </p>
   );
 }

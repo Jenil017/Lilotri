@@ -68,6 +68,13 @@ export function dayKey(ms = Date.now()): string {
 }
 
 // ---------- goal milestones ----------
+/** Last day (IST) of the current goal campaign. */
+export const GOAL_DEADLINE = '2027-04-02';
+/** Whole IST days from today until the deadline day; 0 on the day itself or after. */
+export function goalDaysLeft(now = Date.now()): number {
+  return Math.max(0, Math.round((Date.parse(GOAL_DEADLINE) - Date.parse(dayKey(now))) / DAY_MS));
+}
+
 const GOALS = [100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000];
 export function nextGoal(total: number): number {
   return GOALS.find((g) => g > total) ?? Math.ceil((total + 1) / 100_000) * 100_000;

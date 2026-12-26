@@ -2,6 +2,8 @@
 
 Newest first. Each: decision · why · trade-off.
 
+**2026-12-26 · Goal has a deadline: 2 Apr 2027 (97 days from today), shown as "N days left"** on the stats card and chip. Owner asked for 97 days; the date is `GOAL_DEADLINE` in shared. Counted in IST days; hidden from the deadline day on.
+
 **2026-12-26 · Area names from India Post PIN codes.** OSM has no boundary, node or search hit for many Indian suburbs (Mota Varachha), so Photon/Nominatim returned talukas ("Adajan Taluka") as city and area. Now: city = PIN's district (never a taluka); area = named OSM place (villages) → the PIN's only/head post office → OSM locality → first sub post office → city. Source: api.postalpincode.in (free, no key), one uncached call per planting. Trade-off: PINs with several offices may name a neighbouring area; the service is unofficial, so failures fall back to OSM fields.
 
 **2026-12-26 · Tree locations stored coarse (~150 m), never exact.** Owner's choice (option A) after flagging that exact GPS pins plus names reveal homes. Server snaps each new tree into a ~150 m cell and adds a fixed nudge derived from the tree id (max ~170 m from the real spot; no stacking; can't be averaged back). Exact point only lives in the request. Trade-off: pins are street-block accurate; fine for a virtual tree. Older local trees keep exact points until re-coarsened.
