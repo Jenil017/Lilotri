@@ -33,6 +33,8 @@ API (`apps/api/.env` locally, Worker vars/secrets in prod):
 | `DEV_MAIL_LOG` | local only | `1` prints sign-in codes to the console when Brevo isn't configured |
 | `CREATOR_EMAIL` | seed only | email the creator account signs in with |
 
+Production API: `https://lilotri-api.lilotri-api.workers.dev` (Worker `lilotri-api`), Turso DB `lilotri` in aws-ap-south-1. Prod values live in `apps/api/.env.production` (gitignored); secrets are pushed with `wrangler secret bulk`. CORS allows `https://lilotri.vercel.app` and, until the web is live, `http://localhost:3000`.
+
 Web (`apps/web/.env.local`): `NEXT_PUBLIC_API_URL` (default `http://localhost:8787`).
 
 ## External services (all free, no keys)

@@ -63,7 +63,8 @@ export function PlantPanel({ draft, onDraft, locate, onLocate, onSubmit, pending
           {locate === 'found' && 'Pin is on your location. Drag the map to fine-tune it.'}
           {locate === 'manual' && 'Drag the map to put the pin on your spot.'}
           <span className="block text-xs text-muted">
-            Pick a public place, like a park, divider or school ground. Planted trees can't be moved.
+            Pick a public place, like a park, divider or school ground. For privacy, the map shows your tree within
+            about 150 m, never the exact spot. Planted trees can't be moved.
           </span>
         </p>
         {locate === 'manual' && (

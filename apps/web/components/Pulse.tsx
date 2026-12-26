@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { eventText, formatNumber, timeAgo } from '@/lib/format';
 import { useReducedMotion } from '@/lib/media';
 import { useActivity, useStats } from '@/lib/queries';
+import { LoadError } from './ui';
 
 /** Number that counts up to its new value (instant with reduced motion). */
 function CountUp({ value }: { value: number }) {
@@ -30,7 +31,8 @@ function CountUp({ value }: { value: number }) {
 
 /** Desktop stats card: the goal is the headline, the rest is one quiet line. */
 export function StatsCard() {
-  const { data } = useStats();
+  const { data, error, refetch } = useStats();
+  if (!data && error) return <LoadError what="the tree count" onRetry={() => refetch()} />;
   if (!data) {
     return (
       <div className="flex flex-col gap-3" role="status">
@@ -71,7 +73,8 @@ export function StatsCard() {
 }
 
 export function StatsChip() {
-  const { data } = useStats();
+  const { data, error } = useStats();
+  if (!data && error) return null;
   if (!data) return <span className="h-9 w-52 animate-pulse rounded-full bg-surface/80" aria-hidden="true" />;
   const toGo = data.nextGoal - data.trees;
   const progress = Math.min(100, (data.trees / data.nextGoal) * 100);

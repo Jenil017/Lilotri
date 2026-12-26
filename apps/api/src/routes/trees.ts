@@ -34,7 +34,7 @@ import { alertAdmin } from '../lib/alert';
 import { requireUser } from '../lib/auth';
 import { type AppEnv, AppError, background, isUniqueViolation, ok } from '../lib/context';
 import { assertClean } from '../lib/filter';
-import { reverseGeocode } from '../lib/geo';
+import { coarsen, reverseGeocode } from '../lib/geo';
 import { validationHook } from '../lib/validation';
 
 const idParam = zValidator('param', z.object({ id: z.string().min(1).max(64) }), validationHook);
@@ -163,14 +163,15 @@ export const treesRoutes = new Hono<AppEnv>()
 
     const id = crypto.randomUUID();
     const now = Date.now();
+    const spot = coarsen(input.lat, input.lng, id);
     try {
       await c.var.db.batch([
         c.var.db.insert(trees).values({
           id,
           userId: user.id,
           species: input.species,
-          lat: input.lat,
-          lng: input.lng,
+          lat: spot.lat,
+          lng: spot.lng,
           city: place.city,
           area: place.area,
           note,
@@ -198,7 +199,7 @@ export const treesRoutes = new Hono<AppEnv>()
         throw new AppError(429, 'PLANT_LIMIT', "You've planted today's tree. Come back tomorrow!");
       throw err;
     }
-    const point: TreePoint = { id, sp: input.species, lat: input.lat, lng: input.lng, stage: 0, wilted: false };
+    const point: TreePoint = { id, sp: input.species, lat: spot.lat, lng: spot.lng, stage: 0, wilted: false };
     return ok(c, { tree: point, city: place.city, area: place.area }, 201);
   })
 

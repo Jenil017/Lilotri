@@ -2,10 +2,9 @@
 
 import { Droplet, MessageCircle, Sprout, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { humanizeError } from '@/lib/api';
 import { eventText, type FeedEvent, timeAgo } from '@/lib/format';
 import { useActivity } from '@/lib/queries';
-import { Notice, Skeleton } from '../ui';
+import { LoadError, Notice, Skeleton } from '../ui';
 
 const ICON: Record<FeedEvent['type'], { icon: typeof Sprout; tone: string }> = {
   plant: { icon: Sprout, tone: 'bg-leaf-soft text-leaf' },
@@ -16,7 +15,7 @@ const ICON: Record<FeedEvent['type'], { icon: typeof Sprout; tone: string }> = {
 };
 
 export function ActivityPanel({ onOpenTree }: { onOpenTree: (id: string) => void }) {
-  const { data, isLoading, error } = useActivity();
+  const { data, isLoading, error, refetch } = useActivity();
 
   if (isLoading) {
     return (
@@ -31,7 +30,7 @@ export function ActivityPanel({ onOpenTree }: { onOpenTree: (id: string) => void
       </div>
     );
   }
-  if (error) return <Notice title={humanizeError(error)} />;
+  if (error && !data) return <LoadError what="live activity" onRetry={() => refetch()} />;
   if (!data?.length) return <Notice title="Nothing yet. Plant the first tree in your city." />;
 
   return (

@@ -9,3 +9,6 @@ node_modules
 out
 dist
 apps/web/public/maplibre-gl-worker.mjs
+
+.env.production
+*.tsbuildinfo

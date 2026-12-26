@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { CircleAlert, Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 
 type Variant = 'primary' | 'water' | 'secondary' | 'ghost';
@@ -68,6 +68,23 @@ export function Badge({ children, tone = 'leaf' }: { children: ReactNode; tone?:
 }
 
 /** One line explaining an empty or failed panel, with an optional way forward. */
+/** Quiet, retryable failure line for a widget whose data didn't load. */
+export function LoadError({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted" role="alert">
+      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+      Couldn't load {what}.
+      <button
+        type="button"
+        onClick={onRetry}
+        className="-my-2 min-h-10 rounded-lg px-1.5 font-semibold text-leaf hover:bg-leaf-soft"
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-2xl bg-ground p-4">

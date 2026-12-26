@@ -6,5 +6,5 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // Secrets (wrangler secret put): TURSO_URL, TURSO_TOKEN, ADMIN_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, BREVO_API_KEY, MAIL_FROM
-  "vars": { "WEB_ORIGINS": "https://lilotri.vercel.app" }
+  "vars": { "WEB_ORIGINS": "https://lilotri.vercel.app,http://localhost:3000" }
 }

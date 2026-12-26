@@ -2,6 +2,10 @@
 
 Newest first. Each: decision · why · trade-off.
 
+**2026-12-26 · Tree locations stored coarse (~150 m), never exact.** Owner's choice (option A) after flagging that exact GPS pins plus names reveal homes. Server snaps each new tree into a ~150 m cell and adds a fixed nudge derived from the tree id (max ~170 m from the real spot; no stacking; can't be averaged back). Exact point only lives in the request. Trade-off: pins are street-block accurate; fine for a virtual tree. Older local trees keep exact points until re-coarsened.
+
+**2026-12-26 · Reverse geocode falls back to Nominatim** when Photon refuses Worker IPs ("Map lookup is busy" in production). Nominatim gives city-level area only; Photon stays first.
+
 **2026-12-26 · Comment ⋯ menu: react, reply, edit, delete, report.** Owner's choices: 5 fixed reactions (🌱 ❤️ 👏 😂 🙏), one per person per comment, can't react to your own; replies one level deep (replying to a reply attaches to its top comment and prefills @name), replied-to person gets a `reply` notification; author may edit for 15 min ("edited" shown, abuse filter re-runs) and delete anytime. Delete is soft: text cleared, kept only as "Comment deleted" above its replies. Menu is a native top-layer popover so the panel's scroll can't clip it. Migration 0003 (additive).
 
 **2026-12-26 · Sign-in email is table-based HTML with the logo as a hosted PNG** (`/email-logo.png` on the web origin). Gmail blocks SVG, data: URIs and localhost images, so local sends show a green badge instead.

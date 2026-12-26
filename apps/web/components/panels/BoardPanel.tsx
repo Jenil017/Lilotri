@@ -2,11 +2,10 @@
 
 import { motion } from 'motion/react';
 import { type ReactNode, useId, useState } from 'react';
-import { humanizeError } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
 import { useAreaBoard, useCityBoard, useUserBoard } from '@/lib/queries';
 import { Avatar } from '../Avatar';
-import { Badge, Notice, Skeleton } from '../ui';
+import { Badge, LoadError, Notice, Skeleton } from '../ui';
 
 type Tab = 'cities' | 'areas' | 'people';
 const TABS: { id: Tab; label: string }[] = [
@@ -55,11 +54,13 @@ export function BoardPanel() {
 function Rows({
   loading,
   error,
+  onRetry,
   empty,
   children,
 }: {
   loading: boolean;
   error: unknown;
+  onRetry: () => void;
   empty: boolean;
   children: ReactNode;
 }) {
@@ -72,7 +73,7 @@ function Rows({
       </div>
     );
   }
-  if (error) return <Notice title={humanizeError(error)} />;
+  if (error) return <LoadError what="the leaderboard" onRetry={onRetry} />;
   if (empty) return <Notice title="No trees here yet. Be the first." />;
   return <ol className="flex flex-col">{children}</ol>;
 }
@@ -98,9 +99,9 @@ function Counts({ trees, waters }: { trees: number; waters: number }) {
 }
 
 function Cities() {
-  const { data, isLoading, error } = useCityBoard();
+  const { data, isLoading, error, refetch } = useCityBoard();
   return (
-    <Rows loading={isLoading} error={error} empty={!data?.length}>
+    <Rows loading={isLoading} error={error} onRetry={() => refetch()} empty={!data?.length}>
       {data?.map((c, i) => (
         <li key={c.name} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-0">
           <Rank n={i + 1} />
@@ -116,7 +117,7 @@ function Areas() {
   const cities = useCityBoard();
   const [picked, setPicked] = useState<string | null>(null);
   const city = picked ?? cities.data?.[0]?.name ?? null;
-  const { data, isLoading, error } = useAreaBoard(city);
+  const { data, isLoading, error, refetch } = useAreaBoard(city);
   const selectId = useId();
   return (
     <div className="flex flex-col gap-3">
@@ -138,7 +139,12 @@ function Areas() {
           ))}
         </select>
       </div>
-      <Rows loading={isLoading || cities.isLoading} error={error ?? cities.error} empty={!data?.length}>
+      <Rows
+        loading={isLoading || cities.isLoading}
+        error={error ?? cities.error}
+        onRetry={() => (cities.error ? cities.refetch() : refetch())}
+        empty={!data?.length}
+      >
         {data?.map((a, i) => (
           <li key={a.name} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-0">
             <Rank n={i + 1} />
@@ -152,9 +158,9 @@ function Areas() {
 }
 
 function People() {
-  const { data, isLoading, error } = useUserBoard();
+  const { data, isLoading, error, refetch } = useUserBoard();
   return (
-    <Rows loading={isLoading} error={error} empty={!data?.length}>
+    <Rows loading={isLoading} error={error} onRetry={() => refetch()} empty={!data?.length}>
       {data?.map((u, i) => (
         <li key={u.username} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-0">
           <Rank n={i + 1} />
@@ -188,11 +194,12 @@ export function BoardSummary({ onOpenFull }: { onOpenFull: () => void }) {
     title: string,
     rows: { key: string; label: string; extra?: ReactNode }[] | undefined,
     loading: boolean,
+    failed: boolean,
   ) => (
     <div className="flex min-w-0 flex-col gap-1.5">
       <h3 className="text-xs font-semibold text-muted">{title}</h3>
       {loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}
-      {!loading && !rows?.length && <p className="text-sm text-muted">No one yet.</p>}
+      {!loading && !failed && !rows?.length && <p className="text-sm text-muted">No one yet.</p>}
       <ol className="flex flex-col gap-1">
         {rows?.slice(0, 3).map((r, i) => (
           <li key={r.key} className="flex min-h-9 items-center gap-2 rounded-lg bg-ground px-2 text-sm">
@@ -211,6 +218,7 @@ export function BoardSummary({ onOpenFull }: { onOpenFull: () => void }) {
           'Cities',
           cities.data?.map((c) => ({ key: c.name, label: c.name })),
           cities.isLoading,
+          !!cities.error,
         )}
         {column(
           'People',
@@ -222,10 +230,17 @@ export function BoardSummary({ onOpenFull }: { onOpenFull: () => void }) {
             ) : undefined,
           })),
           people.isLoading,
+          !!people.error,
         )}
       </div>
       {(cities.error || people.error) && (
-        <p className="text-sm text-muted">{humanizeError(cities.error ?? people.error)}</p>
+        <LoadError
+          what="the leaderboard"
+          onRetry={() => {
+            if (cities.error) cities.refetch();
+            if (people.error) people.refetch();
+          }}
+        />
       )}
       <button
         type="button"
